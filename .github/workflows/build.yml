@@ -1,0 +1,88 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-version:
+    name: Resolve Build Number
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.ver.outputs.build_number }}
+      version: ${{ steps.ver.outputs.version }}
+      full_version: ${{ steps.ver.outputs.full_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: score-scan-editor
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/gauderio-ui-kit
+          path: gauderio-ui-kit
+          sparse-checkout: scripts
+
+      - id: ver
+        env:
+          APP_DIR: ${{ github.workspace }}/score-scan-editor
+        run: bash "${{ github.workspace }}/gauderio-ui-kit/scripts/ci-resolve-build-number.sh"
+
+  build:
+    name: ${{ matrix.os }}
+    needs: [resolve-version]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: score-scan-editor
+
+    - name: Write resolved build number
+      shell: bash
+      run: echo "${{ needs.resolve-version.outputs.build_number }}" > "${{ github.workspace }}/score-scan-editor/build_number.txt"
+
+    - name: Checkout gauderio-ui-kit
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ github.repository_owner }}/gauderio-ui-kit
+        path: gauderio-ui-kit
+
+    - name: Install Linux system dependencies
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build pkg-config clang libgl1-mesa-dev libxkbcommon-dev \
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev \
+          libwayland-dev libcurl4-openssl-dev
+        echo "CC=clang" >> "$GITHUB_ENV"
+        echo "CXX=clang++" >> "$GITHUB_ENV"
+
+    - name: Install macOS dependencies
+      if: runner.os == 'macOS'
+      run: brew install ninja
+
+    - name: Setup MSVC environment
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: Configure CMake
+      run: |
+        cmake -S "${{ github.workspace }}/score-scan-editor" -B "${{ github.workspace }}/score-scan-editor/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSSS_BUILD_TESTS=ON -DSSS_GUIK_DIR="${{ github.workspace }}/gauderio-ui-kit"
+
+    - name: Build
+      run: cmake --build "${{ github.workspace }}/score-scan-editor/build" --parallel 4
+
+    - name: Run Catch2 Tests
+      run: ctest --test-dir "${{ github.workspace }}/score-scan-editor/build" --output-on-failure
