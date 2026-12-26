@@ -8,7 +8,7 @@
 #include <guik/guik.hpp>
 
 #include "ui/AppExport.h"
-#include "ui/AsyncThumbnailCache.h"
+#include "ui/PageThumbnailProvider.h"
 
 namespace sss {
 
@@ -57,7 +57,8 @@ private:
     guik::Widget* m_workspaceHost{nullptr};
     guik::StatusBar* m_statusBar{nullptr};
 
-    std::unique_ptr<AsyncThumbnailCache> m_thumbCache;
+    std::shared_ptr<PageThumbnailProvider> m_thumbProvider;
+    std::unique_ptr<guik::AsyncThumbnailCache> m_thumbCache;
     std::unique_ptr<EmptyDropView> m_emptyView;
     std::unique_ptr<ImportWorkspaceView> m_importWs;
     std::unique_ptr<GeometryWorkspaceView> m_geometryWs;

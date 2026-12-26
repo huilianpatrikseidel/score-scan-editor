@@ -1,11 +1,12 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 #include <guik/guik.hpp>
 
 #include "ui/AppExport.h"
-#include "ui/AsyncThumbnailCache.h"
+#include "ui/PageThumbnailProvider.h"
 
 namespace sss {
 
@@ -16,7 +17,8 @@ public:
     ImportWorkspaceView(guik::ApplicationContext& app,
                         guik::Widget* parent,
                         AppController& controller,
-                        AsyncThumbnailCache& sharedCache,
+                        guik::AsyncThumbnailCache& sharedCache,
+                        std::shared_ptr<PageThumbnailProvider> provider,
                         std::function<void()> onNextWorkspace);
 
     [[nodiscard]] guik::Widget* root() const noexcept { return m_root; }
@@ -25,10 +27,9 @@ public:
     void syncInspector();
 
 private:
-    void requestVisibleThumbs(size_t first, size_t last);
-
     AppController& m_ctrl;
-    AsyncThumbnailCache& m_thumbCache;
+    guik::AsyncThumbnailCache& m_thumbCache;
+    std::shared_ptr<PageThumbnailProvider> m_thumbProvider;
     std::function<void()> m_onNext;
     bool m_syncing{false};
 

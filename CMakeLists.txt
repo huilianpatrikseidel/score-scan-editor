@@ -209,8 +209,8 @@ guik_add_win32_version_resource(sssCore
 add_library(sssApp ${SSS_LIB_TYPE}
     src/ui/AppExport.h
     src/ui/UiDispatcher.h
-    src/ui/AsyncThumbnailCache.h
-    src/ui/AsyncThumbnailCache.cpp
+    src/ui/PageThumbnailProvider.h
+    src/ui/PageThumbnailProvider.cpp
     src/ui/AppController.h
     src/ui/AppController.cpp
     src/ui/views/UiConstants.h

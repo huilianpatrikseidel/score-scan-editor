@@ -1,12 +1,13 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 #include <guik/guik.hpp>
 
 #include "io/ImageBuffer.h"
 #include "ui/AppExport.h"
-#include "ui/AsyncThumbnailCache.h"
+#include "ui/PageThumbnailProvider.h"
 #include "ui/views/InteractiveScanCanvas.h"
 
 namespace sss {
@@ -18,7 +19,8 @@ public:
     OutputCleanWorkspaceView(guik::ApplicationContext& app,
                              guik::Widget* parent,
                              AppController& controller,
-                             AsyncThumbnailCache& sharedCache,
+                             guik::AsyncThumbnailCache& sharedCache,
+                             std::shared_ptr<PageThumbnailProvider> provider,
                              std::function<void()> onNextWorkspace);
     ~OutputCleanWorkspaceView();
 
@@ -35,11 +37,11 @@ private:
     void rebuildPreviewTexture(bool forceRecompute);
     void releasePreviewTexture();
     void pushRestorationFromControls();
-    void requestVisibleThumbs(size_t first, size_t last);
 
     guik::ApplicationContext& m_app;
     AppController& m_ctrl;
-    AsyncThumbnailCache& m_thumbCache;
+    guik::AsyncThumbnailCache& m_thumbCache;
+    std::shared_ptr<PageThumbnailProvider> m_thumbProvider;
     std::function<void()> m_onNext;
     bool m_active{false};
     bool m_syncing{false};

@@ -14,11 +14,13 @@ namespace sss {
 GeometryWorkspaceView::GeometryWorkspaceView(guik::ApplicationContext& app,
                                              guik::Widget* parent,
                                              AppController& controller,
-                                             AsyncThumbnailCache& sharedCache,
+                                             guik::AsyncThumbnailCache& sharedCache,
+                                             std::shared_ptr<PageThumbnailProvider> provider,
                                              std::function<void()> onNextWorkspace)
     : m_app(app)
     , m_ctrl(controller)
     , m_thumbCache(sharedCache)
+    , m_thumbProvider(std::move(provider))
     , m_onNext(std::move(onNextWorkspace)) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().direction = guik::FlexDirection::Row;
@@ -80,12 +82,7 @@ GeometryWorkspaceView::GeometryWorkspaceView(guik::ApplicationContext& app,
     m_filmstrip->onSelectionChanged.connect([this](uint64_t id) {
         if (!m_syncing && id != 0) m_ctrl.setSelectedPageId(id);
     });
-    m_filmstrip->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
-        requestVisibleThumbs(first, last);
-    });
-    m_thumbCache.onThumbnailReady.connect([this](uint64_t id, guik::TextureHandle tex, guik::Vec2I pxSize) {
-        m_filmstrip->setItemTexture(id, tex, pxSize);
-    });
+    m_filmstrip->setThumbnailCache(&m_thumbCache);
 
     // Right Inspector
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
@@ -283,18 +280,21 @@ void GeometryWorkspaceView::syncFilmstrip() {
     std::vector<guik::ThumbnailItem> items;
     items.reserve(pages.size());
     for (const auto* p : pages) {
+        const auto* src = m_ctrl.session().findSource(p->source_id);
         guik::ThumbnailItem it;
         it.id = p->id;
         it.filename = p->display_name;
-        it.texture = m_thumbCache.getTexture(p->id);
-        it.texture_size = m_thumbCache.getSize(p->id);
+        if (src && !src->is_duplicate_skipped) {
+            if (m_thumbProvider) m_thumbProvider->registerPage(p->id, *src, p->half_index);
+            it.thumbnail_key = PageThumbnailProvider::makeKey(p->id);
+            it.thumbnail_sub_index = p->half_index;
+        }
         if (p->geometry.flagged_for_review) it.badge_text = "!";
         items.push_back(std::move(it));
     }
     m_filmstrip->setItems(std::move(items));
     m_filmstrip->setSelectedId(m_ctrl.selectedPageId(), false);
     m_syncing = false;
-    requestVisibleThumbs(0, std::min(pages.size(), ui::kInitialThumbPrefetch));
 }
 
 void GeometryWorkspaceView::syncFromController() {
@@ -345,16 +345,6 @@ void GeometryWorkspaceView::reloadCanvasTexture() {
     m_loadedPageId = p->id;
     m_loadedGeomRev = m_ctrl.geometryRevision();
     m_loadedDewarped = m_showDewarped;
-}
-
-void GeometryWorkspaceView::requestVisibleThumbs(size_t first, size_t last) {
-    const auto pages = m_ctrl.filteredPages();
-    const size_t end = std::min(pages.size(), last + 4);
-    for (size_t i = first; i < end; ++i) {
-        const auto* p = pages[i];
-        const auto* s = m_ctrl.session().findSource(p->source_id);
-        if (s && !s->is_duplicate_skipped) m_thumbCache.requestThumbnail(p->id, *s, p->half_index);
-    }
 }
 
 } // namespace sss

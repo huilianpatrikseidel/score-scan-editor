@@ -19,7 +19,9 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
                        bool headlessOffscreen)
     : m_app(app)
     , m_ctrl(controller)
-    , m_thumbCache(std::make_unique<AsyncThumbnailCache>(app)) {
+    , m_thumbProvider(std::make_shared<PageThumbnailProvider>())
+    , m_thumbCache(std::make_unique<guik::AsyncThumbnailCache>(app)) {
+    m_thumbCache->setProvider(m_thumbProvider);
     m_app.theme().setAccentColor(guik::Color::fromHex(ui::kBrandAccentHex));
 
     m_win = m_app.windows().createWindow({
@@ -57,15 +59,15 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
     m_workspaceHost->setVisible(false);
 
     m_importWs = std::make_unique<ImportWorkspaceView>(
-        m_app, m_workspaceHost, m_ctrl, *m_thumbCache,
+        m_app, m_workspaceHost, m_ctrl, *m_thumbCache, m_thumbProvider,
         [this]() { setActiveWorkspace("geometry"); });
 
     m_geometryWs = std::make_unique<GeometryWorkspaceView>(
-        m_app, m_workspaceHost, m_ctrl, *m_thumbCache,
+        m_app, m_workspaceHost, m_ctrl, *m_thumbCache, m_thumbProvider,
         [this]() { setActiveWorkspace("clean"); });
 
     m_cleanWs = std::make_unique<OutputCleanWorkspaceView>(
-        m_app, m_workspaceHost, m_ctrl, *m_thumbCache,
+        m_app, m_workspaceHost, m_ctrl, *m_thumbCache, m_thumbProvider,
         [this]() { setActiveWorkspace("export"); });
 
     m_exportWs = std::make_unique<ExportWorkspaceView>(
@@ -80,6 +82,7 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
 
     // Wire controller signals
     m_ctrl.onSessionChanged.connect([this]() {
+        m_thumbProvider->clear();
         m_thumbCache->clear();
         syncAll();
     });
@@ -96,7 +99,12 @@ MainWindow::MainWindow(guik::ApplicationContext& app, AppController& controller,
         if (m_win) m_win->requestRepaint();
     });
     m_ctrl.onThumbnailInvalidated.connect([this](uint64_t pageId) {
-        m_thumbCache->invalidate(pageId);
+        if (const auto* p = m_ctrl.session().findPage(pageId)) {
+            if (const auto* s = m_ctrl.session().findSource(p->source_id)) {
+                m_thumbProvider->registerPage(pageId, *s, p->half_index);
+            }
+        }
+        m_thumbCache->invalidate(PageThumbnailProvider::makeKey(pageId));
     });
     m_ctrl.onJobChanged.connect([this]() {
         m_app.setRealtimeWatchArmed(m_jobWatchId, m_ctrl.busy());

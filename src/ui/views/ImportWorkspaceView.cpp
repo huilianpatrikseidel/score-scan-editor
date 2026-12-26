@@ -11,10 +11,12 @@ namespace sss {
 ImportWorkspaceView::ImportWorkspaceView(guik::ApplicationContext& app,
                                          guik::Widget* parent,
                                          AppController& controller,
-                                         AsyncThumbnailCache& sharedCache,
+                                         guik::AsyncThumbnailCache& sharedCache,
+                                         std::shared_ptr<PageThumbnailProvider> provider,
                                          std::function<void()> onNextWorkspace)
     : m_ctrl(controller)
     , m_thumbCache(sharedCache)
+    , m_thumbProvider(std::move(provider))
     , m_onNext(std::move(onNextWorkspace)) {
     m_root = parent->emplaceChild<guik::Widget>(&app);
     m_root->style().direction = guik::FlexDirection::Row;
@@ -68,12 +70,7 @@ ImportWorkspaceView::ImportWorkspaceView(guik::ApplicationContext& app,
     m_grid->onMultiSelectionChanged.connect([this](const std::vector<uint64_t>& ids) {
         if (!m_syncing) m_ctrl.setSelectedPageIds(ids, m_grid->selectedId());
     });
-    m_grid->onVisibleRangeChanged.connect([this](size_t first, size_t last) {
-        requestVisibleThumbs(first, last);
-    });
-    m_thumbCache.onThumbnailReady.connect([this](uint64_t id, guik::TextureHandle tex, guik::Vec2I pxSize) {
-        m_grid->setItemTexture(id, tex, pxSize);
-    });
+    m_grid->setThumbnailCache(&m_thumbCache);
 
     // Right: Fixed 348dp Inspector
     auto* rightPanel = m_root->emplaceChild<guik::Container>(&app);
@@ -217,8 +214,12 @@ void ImportWorkspaceView::syncGridItems() {
         guik::ThumbnailItem it;
         it.id = p->id;
         it.filename = p->display_name;
-        it.texture = m_thumbCache.getTexture(p->id);
-        it.texture_size = m_thumbCache.getSize(p->id);
+        if (src && !src->is_duplicate_skipped) {
+            const std::string key = PageThumbnailProvider::makeKey(p->id);
+            if (m_thumbProvider) m_thumbProvider->registerPage(p->id, *src, p->half_index);
+            it.thumbnail_key = key;
+            it.thumbnail_sub_index = p->half_index;
+        }
         if (src && src->is_spread_detected) it.badge_text = (p->half_index == 0) ? "L" : "R";
         else if (src && src->rotation_cw != 0) it.badge_text = std::to_string(src->rotation_cw) + "°";
         if (p->geometry.flagged_for_review) {
@@ -239,8 +240,6 @@ void ImportWorkspaceView::syncGridItems() {
     if (dupCount > 0) cnt += " · " + trn("App", "%n duplicate skipped", dupCount);
     m_countLbl->setText(cnt);
     m_syncing = false;
-
-    requestVisibleThumbs(0, std::min(pages.size(), ui::kInitialThumbPrefetch));
 }
 
 void ImportWorkspaceView::syncInspector() {
@@ -259,16 +258,6 @@ void ImportWorkspaceView::syncInspector() {
         m_workSlugBox->setText(p->work_slug_or_title, false);
     }
     m_syncing = false;
-}
-
-void ImportWorkspaceView::requestVisibleThumbs(size_t first, size_t last) {
-    const auto pages = m_ctrl.filteredPages();
-    const size_t end = std::min(pages.size(), last + 4);
-    for (size_t i = first; i < end; ++i) {
-        const auto* p = pages[i];
-        const auto* s = m_ctrl.session().findSource(p->source_id);
-        if (s && !s->is_duplicate_skipped) m_thumbCache.requestThumbnail(p->id, *s, p->half_index);
-    }
 }
 
 } // namespace sss
