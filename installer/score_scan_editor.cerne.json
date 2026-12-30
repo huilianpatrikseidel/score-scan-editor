@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "appId": "{A16C4D3E-8F51-4B20-9344-BC7E90AF0303}",
+  "appName": "Score Scan Editor",
+  "brandTitle": "score scan editor",
+  "version": "1.0.0.2",
+  "publisher": "Huilian Patrik Seidel",
+  "executable": "ScoreScanEditor.exe",
+  "outputFile": "../dist/ScoreScanEditor_Setup.exe",
+  "privileges": "choice",
+  "defaultScope": "all",
+  "branding": {
+    "accentColor": "#22C55E",
+    "backdropPattern": "AutoByAccentHue",
+    "initialTheme": "system",
+    "iconIco": "../assets/icons/app-icon.ico"
+  },
+  "shortcuts": {
+    "startMenu": true,
+    "desktopDefault": false
+  },
+  "processCheck": {
+    "executables": ["ScoreScanEditor.exe", "ScoreScanEditorCli.exe"],
+    "useRestartManager": true
+  },
+  "compression": {
+    "level": 9,
+    "extreme": true,
+    "dictMb": 64,
+    "enableBcj": true,
+    "targetArch": "x64"
+  },
+  "components": [
+    {
+      "id": "core",
+      "name": { "pt-BR": "Aplicativo & CLI", "en-US": "Application & CLI" },
+      "required": true,
+      "defaultSelected": true,
+      "sourceDir": "../Deploy",
+      "destDir": "{InstallDir}"
+    }
+  ]
+}
